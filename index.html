@@ -4,6 +4,32 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
 <title>Tujar Document Details – Record Manager</title>
+
+<style id="tujar-toast-styles">
+#tujarToastHost{position:fixed;right:18px;bottom:18px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 36px));pointer-events:none}
+.tujar-toast{padding:11px 15px;border-radius:12px;background:#1f2937;color:#fff;box-shadow:0 8px 28px #0003;font:600 13px/1.5 Cairo,sans-serif;opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none;overflow-wrap:anywhere}
+.tujar-toast.show{opacity:1;transform:translateY(0)}
+.tujar-toast.success{background:#087b58}.tujar-toast.error{background:#b42318}.tujar-toast.info{background:#344054}
+@media(max-width:600px){#tujarToastHost{right:12px;bottom:12px;left:12px;max-width:none}.tujar-toast{text-align:center}}
+</style>
+<script id="tujar-toast-system">
+(function(){
+  function toastNotify(message){
+    var host=document.getElementById('tujarToastHost');
+    if(!host){host=document.createElement('div');host.id='tujarToastHost';host.setAttribute('aria-live','polite');host.setAttribute('aria-atomic','false');document.body.appendChild(host);}
+    var msg=String(message==null?'':message).trim();
+    if(!msg)return;
+    var kind=/could not|failed|error|invalid|not saved|unavailable|no file|enter|required|check your|please/i.test(msg)?'error':(/saved|success|copied|created|uploaded|removed|connected|ready/i.test(msg)?'success':'info');
+    var item=document.createElement('div');item.className='tujar-toast '+kind;item.textContent=msg;host.appendChild(item);
+    requestAnimationFrame(function(){item.classList.add('show');});
+    window.setTimeout(function(){item.classList.remove('show');window.setTimeout(function(){item.remove();},250);},2600);
+  }
+  window.toastNotify=toastNotify;
+  window.alert=toastNotify;
+})();
+function toastNotify(message){window.toastNotify(message);}
+</script>
+
 <style>
 :root{--blue:#3158f5;--purple:#5538ed;--ink:#1d2939;--muted:#667085;--line:#e4e7ec;--bg:#f3f6fa;--green:#07966f;--gold:#f4b400}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"Cairo",sans-serif;color:var(--ink)}
@@ -239,7 +265,7 @@ function selectPanel(name, button) {
   if (name === 'Document & File') { openDocumentFilePage(); return; }
   if (name === 'Document Detail') { closeDocumentFilePage(); document.getElementById('entryForm')?.scrollIntoView({behavior:'smooth'}); return; }
   if (name === 'Live Preview') { closeDocumentFilePage(); showPreview(); return; }
-  if (name === 'Display Timer') { closeDocumentFilePage(); alert('Display Timer settings will be added here.'); return; }
+  if (name === 'Display Timer') { closeDocumentFilePage(); toastNotify('Display Timer settings will be added here.'); return; }
 }
 </script>
 <!--menu styl control pannel slide till hear i add till hear is finished-->
@@ -594,7 +620,7 @@ async function fbFindByIdNumber(value) {
     fbEditingId=found._id;
     setData(found);
     fbSetConnection('Existing ID record loaded',true);
-    alert('Existing record loaded. You can edit its details and save to update the same Firebase record.');
+    toastNotify('Existing record loaded. You can edit its details and save to update the same Firebase record.');
   } else {
     fbEditingId=null;
     fbSetConnection('Duplicate ID found — new entry kept',true);
@@ -683,14 +709,14 @@ async function fbSaveRecord() {
   const buttons=[...document.querySelectorAll('button[onclick*="saveRecord"]')];
   if(!navigator.onLine){
     fbSetMiniSaveState('error','Internet connection is offline — record not saved');
-    alert('Internet connection is unavailable. Your record was not saved. Please reconnect and try again.');
+    toastNotify('Internet connection is unavailable. Your record was not saved. Please reconnect and try again.');
     return;
   }
   const d=getData();
   if(!String(d.unified||'').trim()){
     fbSetMiniSaveState('error','Enter Unified Number 700 before saving');
     document.getElementById('unified')?.focus();
-    alert('Please enter the Unified Number 700 first.');
+    toastNotify('Please enter the Unified Number 700 first.');
     return;
   }
   buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent='Saving to Firebase…';});
@@ -703,13 +729,13 @@ async function fbSaveRecord() {
     const search=document.getElementById('fbSearchInput'); if(search)search.value='';
     fbRenderRecords();
     fbSetMiniSaveState('done','✓ Your file saved successfully in Firebase');
-    alert('Record saved successfully in Firebase Firestore.');
+    toastNotify('Record saved successfully in Firebase Firestore.');
     setTimeout(()=>fbSetMiniSaveState('ready','Ready to save'),3500);
   } catch(err) {
     console.error('Firebase save failed',err);
     fbSetConnection('Save failed',false);
     fbSetMiniSaveState('error','Firebase save failed — check connection');
-    alert('Could not save your record to Firebase: '+(err?.message||'Unknown error'));
+    toastNotify('Could not save your record to Firebase: '+(err?.message||'Unknown error'));
   } finally {
     buttons.forEach(b=>{b.disabled=false;if(b.dataset.oldText){b.textContent=b.dataset.oldText;delete b.dataset.oldText;}});
   }
@@ -734,11 +760,11 @@ function fbEdit(idEncoded) {
   setData(d);
   fbCloseRecords();
   document.getElementById("entryForm")?.scrollIntoView({behavior:"smooth"});
-  alert("Record opened for editing. Changes will update this same Firebase record when you press Save Record in Firebase.");
+  toastNotify("Record opened for editing. Changes will update this same Firebase record when you press Save Record in Firebase.");
 }
 function fbCopy(encoded) {
   const value=decodeURIComponent(encoded);
-  navigator.clipboard?.writeText(value).then(()=>alert("Share link copied.")).catch(()=>{const t=document.createElement("textarea");t.value=value;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();alert("Share link copied.");});
+  navigator.clipboard?.writeText(value).then(()=>toastNotify("Share link copied.")).catch(()=>{const t=document.createElement("textarea");t.value=value;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toastNotify("Share link copied.");});
 }
 function fbOpenShare(encoded){window.open(decodeURIComponent(encoded),"_blank","noopener");}
 async function fbAddSample() {
@@ -785,11 +811,11 @@ async function fbAddSample() {
     document.getElementById("fbSearchInput").value = "";
     const card = [...document.querySelectorAll(".fb-card")].find(el => el.textContent.includes("Sample Record"));
     if (card) card.scrollIntoView({behavior:"smooth",block:"center"});
-    alert("New sample record created in Firebase. Subscription Number: " + nextSubscriptionNumber + ". It will appear as رقم العضوية on the verification page and in the share link.");
+    toastNotify("New sample record created in Firebase. Subscription Number: " + nextSubscriptionNumber + ". It will appear as رقم العضوية on the verification page and in the share link.");
   } catch(err) {
     console.error("Could not create sample record",err);
     fbSetConnection("Sample creation failed",false);
-    alert("Could not create the sample record in Firebase. Check your internet connection and Firestore rules, then try again.");
+    toastNotify("Could not create the sample record in Firebase. Check your internet connection and Firestore rules, then try again.");
   }
 }
 window.saveRecord=fbSaveRecord;
@@ -1124,13 +1150,13 @@ function todayDefaults(){let n=new Date(),p=n=>String(n).padStart(2,'0');let dat
 function setLang(l,b){lang=l;document.querySelectorAll('.langs button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');const dir=l==='ar'?'rtl':'ltr';document.documentElement.dir=dir;document.documentElement.lang=l;const visitor=document.getElementById('visitor');if(visitor)visitor.dir=dir;const label=document.getElementById('visitorLanguageLabel');if(label)label.textContent=l==='ar'?'English':(l==='ur'?'عربي':'عربي');}
 function toggleVisitorLanguage(){const next=lang==='ar'?'en':'ar';setLang(next,null);}
 function toggleLock(){locked=!locked;document.querySelectorAll('#entryForm input,#entryForm select').forEach(e=>e.disabled=locked);event?.target&&(event.target.textContent=locked?'🔓 Unlock':'🔒 Lock')}
-function saveRecordLocalLegacy(){let d=getData();if(!d.serial.trim()||!d.documentNumber.trim()){alert('Please enter the required serial number and document number.');return}let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');let i=list.findIndex(x=>x.serial===d.serial);if(i>=0)list[i]=d;else list.unshift(d);localStorage.setItem('tujarIndependentRecords',JSON.stringify(list));current=d;document.getElementById('count').textContent=list.length;alert('Record saved in this browser.');}
+function saveRecordLocalLegacy(){let d=getData();if(!d.serial.trim()||!d.documentNumber.trim()){toastNotify('Please enter the required serial number and document number.');return}let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');let i=list.findIndex(x=>x.serial===d.serial);if(i>=0)list[i]=d;else list.unshift(d);localStorage.setItem('tujarIndependentRecords',JSON.stringify(list));current=d;document.getElementById('count').textContent=list.length;toastNotify('Record saved in this browser.');}
 function showSaved(){let p=document.getElementById('savedPanel');p.classList.toggle('hidden');let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');document.getElementById('count').textContent=list.length;document.getElementById('records').innerHTML=list.length?list.map((d,i)=>`<div class="record"><div><b>${esc(d.documentNumber)}</b><br><small>${esc(d.applicant)} · ${esc(d.serial)}</small></div><div class="actions" style="margin:0"><button class="btn btn-light" onclick="loadRecord(${i})">Edit</button><button class="btn btn-primary" onclick="makeShare(${i})">Share</button></div></div>`).join(''):'<p class="muted">No saved records yet.</p>'}
 function loadRecord(i){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');if(list[i]){setData(list[i]);window.scrollTo({top:0,behavior:'smooth'})}}
 function encodeData(d){let bytes=new TextEncoder().encode(JSON.stringify(d));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decodeData(s){let bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
-async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){alert('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});alert('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);alert('Could not save and create share link: '+e.message)}}
-function copyShare(){let e=document.getElementById('shareUrl');e.select();navigator.clipboard?.writeText(e.value).then(()=>alert('Share link copied.')).catch(()=>{document.execCommand('copy');alert('Share link copied.')})}
+async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
+function copyShare(){let e=document.getElementById('shareUrl');e.select();navigator.clipboard?.writeText(e.value).then(()=>toastNotify('Share link copied.')).catch(()=>{document.execCommand('copy');toastNotify('Share link copied.')})}
 function openShare(){location.href=document.getElementById('shareUrl').value}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dateFmt(s){if(!s)return'—';let [y,m,d]=s.split('-');return `${m}/${d}/${y}`}
@@ -1437,7 +1463,7 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
         runLoader(()=>renderPreview(record));
       }catch(err){
         console.error("Firebase share record load failed",err);
-        alert("Could not load this verification record from Firebase. "+(err?.message||"Please check your connection and Firestore rules."));
+        toastNotify("Could not load this verification record from Firebase. "+(err?.message||"Please check your connection and Firestore rules."));
       }
     };
     if(typeof window.fbGetSharedRecord==="function") loadFromFirebase();
@@ -1464,7 +1490,7 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
       console.error('Legacy share link could not be decoded:', e);
       const loader=document.getElementById('pageLoader');
       if(loader)loader.classList.add('hidden','fade-out');
-      alert("This share link is invalid or incomplete.");
+      toastNotify("This share link is invalid or incomplete.");
     }
   }else{
     let list=JSON.parse(localStorage.getItem("tujarIndependentRecords")||"[]");
@@ -1504,7 +1530,7 @@ function toggleDMControlPanel() {
   <div class="df-top">
     <div class="df-drive-icon">🔺</div>
     <div><h1>Cloudinary Cloud File Storage</h1><p>Manage the files and links assigned to your document buttons</p></div>
-    <button class="df-manage" type="button" onclick="alert('Cloudinary uploads use your existing Cloudinary account. Set the cloud name and unsigned upload preset in the Cloudinary settings in this HTML.')">🔺 &nbsp; Manage Cloudinary Files</button>
+    <button class="df-manage" type="button" onclick="toastNotify('Cloudinary uploads use your existing Cloudinary account. Set the cloud name and unsigned upload preset in the Cloudinary settings in this HTML.')">🔺 &nbsp; Manage Cloudinary Files</button>
     <button class="df-save-all" type="button" onclick="dfSaveAllSettings()">✓ Save All Settings</button>
   </div>
   <div class="df-back"><button type="button" onclick="closeDocumentFilePage()">← Back to Document Manager</button></div>
@@ -1579,7 +1605,7 @@ async function dfGetFile(n){const db=await dfDb();return new Promise((resolve,re
 async function dfDeleteFile(n){const db=await dfDb();return new Promise((resolve,reject)=>{const tx=db.transaction(DF_STORE,'readwrite');tx.objectStore(DF_STORE).delete(String(n));tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
 function openDocumentFilePage(){
   const page=document.getElementById('documentFilePage');
-  if(!page){alert('Document & File settings page was not found in this HTML.');return;}
+  if(!page){toastNotify('Document & File settings page was not found in this HTML.');return;}
   page.classList.remove('hidden');
   page.style.display='block';
   page.scrollIntoView({behavior:'smooth',block:'start'});
@@ -1589,7 +1615,7 @@ function closeDocumentFilePage(){
   if(page){page.classList.add('hidden');page.style.display='';}
 }
 function dfSetMode(n,mode,btn){dfState[n].mode=mode;const card=document.querySelector('[data-df-card="'+n+'"]');card.querySelectorAll('.df-mode').forEach(b=>b.classList.toggle('active',b===btn));document.getElementById('dfUrlWrap'+n).classList.toggle('hidden',mode!=='url');document.getElementById('dfFileWrap'+n).classList.toggle('hidden',mode!=='file');if(n===2&&mode==='animation'){document.getElementById('dfUrlWrap2').classList.add('hidden');document.getElementById('dfFileWrap2').classList.add('hidden');}dfPersist();}
-async function dfSaveAllSettings(){try{await dfPersist();[1,2,3].forEach(n=>{const st=document.getElementById('dfStatus'+n);if(st)st.textContent='✓ Settings saved successfully.';});alert('Document & File settings saved. Cloudinary attachment URLs are stored in Firebase Firestore and can be opened by visitors on other devices.');}catch(e){console.error('Could not save Document & File settings',e);alert('Could not save settings: '+(e&&e.message?e.message:'browser storage is unavailable')+'. Please allow site storage and try again.');}}
+async function dfSaveAllSettings(){try{await dfPersist();[1,2,3].forEach(n=>{const st=document.getElementById('dfStatus'+n);if(st)st.textContent='✓ Settings saved successfully.';});toastNotify('Document & File settings saved. Cloudinary attachment URLs are stored in Firebase Firestore and can be opened by visitors on other devices.');}catch(e){console.error('Could not save Document & File settings',e);toastNotify('Could not save settings: '+(e&&e.message?e.message:'browser storage is unavailable')+'. Please allow site storage and try again.');}}
 function dfCollectSettings(){
  const data={};
  for(let n=1;n<=3;n++){
@@ -1628,8 +1654,8 @@ function dfApplyPublicLabels(){
   if(lab)lab.textContent='Attach file for verification button: '+labels[n];
  });
 }
-function dfSaveLink(n){const v=document.getElementById('dfUrl'+n).value.trim();try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch(e){alert('Please enter a valid URL starting with http:// or https://');return;}dfState[n].url=v;dfPersist();document.getElementById('dfStatus'+n).textContent='Link saved and connected to the public button.';}
-function dfOpenLink(n){const v=document.getElementById('dfUrl'+n).value.trim()||dfState[n].url;if(!v){alert('Enter a URL first, then click Link.');return;}window.open(v,document.getElementById('dfNewTab'+n).checked?'_blank':'_self','noopener');}
+function dfSaveLink(n){const v=document.getElementById('dfUrl'+n).value.trim();try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch(e){toastNotify('Please enter a valid URL starting with http:// or https://');return;}dfState[n].url=v;dfPersist();document.getElementById('dfStatus'+n).textContent='Link saved and connected to the public button.';}
+function dfOpenLink(n){const v=document.getElementById('dfUrl'+n).value.trim()||dfState[n].url;if(!v){toastNotify('Enter a URL first, then click Link.');return;}window.open(v,document.getElementById('dfNewTab'+n).checked?'_blank':'_self','noopener');}
 function dfCloseUploadPage(){document.getElementById('dfUploadPage').classList.add('hidden');}
 // Use the existing Cloudinary account. Fill these two public settings only.
 // Never place a Cloudinary API Secret in browser HTML.
@@ -1719,11 +1745,11 @@ async function dfAttachFile(n,input){
   show(1,'Upload failed: '+(e.message||'Unknown error'));
   if(status)status.textContent='Cloudinary upload failed: '+(e.message||'Unknown error');
   done.textContent='← Back to Document & File';done.classList.remove('hidden');
-  alert('Could not upload this file to Cloudinary. '+(e.message||'Check your Cloudinary settings.'));
+  toastNotify('Could not upload this file to Cloudinary. '+(e.message||'Check your Cloudinary settings.'));
  }finally{input.value='';}
 }
 function dfShowFile(n,name,size){const nameEl=document.getElementById('dfFileName'+n),sizeEl=document.getElementById('dfFileSize'+n);if(nameEl)nameEl.textContent=name;if(sizeEl)sizeEl.textContent=(size/1024).toFixed(1)+' KB · Cloudinary upload complete';}
-async function dfRemoveFile(n){try{await dfDeleteFile(n);}catch(e){}dfState[n].file=null;try{await dfPersistCloudSettings();}catch(e){console.error('Could not update Firestore attachment settings',e);alert('The file was removed from this page, but Firestore could not be updated: '+(e.message||''));}const inp=document.getElementById('dfFile'+n);if(inp)inp.value='';dfShowFile(n,'No file attached',0);if(n===3)document.getElementById('dfFileSize3').textContent='Choose a file above';const st=document.getElementById('dfStatus'+n);if(st)st.textContent='Saved attachment removed from the public button settings.';}
+async function dfRemoveFile(n){try{await dfDeleteFile(n);}catch(e){}dfState[n].file=null;try{await dfPersistCloudSettings();}catch(e){console.error('Could not update Firestore attachment settings',e);toastNotify('The file was removed from this page, but Firestore could not be updated: '+(e.message||''));}const inp=document.getElementById('dfFile'+n);if(inp)inp.value='';dfShowFile(n,'No file attached',0);if(n===3)document.getElementById('dfFileSize3').textContent='Choose a file above';const st=document.getElementById('dfStatus'+n);if(st)st.textContent='Saved attachment removed from the public button settings.';}
 async function dfGetSavedBlob(n){const f=await dfGetFile(n);if(!f)return null;return {blob:f.blob,name:f.name,type:f.type};}
 async function dfOpenSavedFile(n,download=false){
  try{
@@ -1733,7 +1759,7 @@ async function dfOpenSavedFile(n,download=false){
     f=saved?.[String(n)]||null;
     if(f)dfState[n].file=f;
   }
-  if(!f?.downloadURL){alert('No file is attached yet. Open Menu → Document & File and upload a file first.');return;}
+  if(!f?.downloadURL){toastNotify('No file is attached yet. Open Menu → Document & File and upload a file first.');return;}
   let url=f.downloadURL;
   // Cloudinary's fl_attachment delivery flag asks the browser to download the file.
   if(download && f.publicId && f.resourceType){
@@ -1747,7 +1773,7 @@ async function dfOpenSavedFile(n,download=false){
   a.rel='noopener';
   if(download)a.download=f.name||'verification-document';
   document.body.appendChild(a);a.click();a.remove();
- }catch(e){console.error('Could not open Cloudinary attachment',e);alert('The attached file could not be opened. '+(e.message||''));}
+ }catch(e){console.error('Could not open Cloudinary attachment',e);toastNotify('The attached file could not be opened. '+(e.message||''));}
 }
 function dfRunAnimation(){const l=document.getElementById('pageLoader');if(l){l.classList.remove('hidden','fade-out');setTimeout(()=>l.classList.add('fade-out'),1200);setTimeout(()=>l.classList.add('hidden'),1900);}setTimeout(()=>{if(typeof openVerifySearch==='function')openVerifySearch();},1300);}
 async function dfTest(n){await runDocumentAction(n,true);}
@@ -1763,7 +1789,7 @@ window.runDocumentAction=async function(n,testOnly=false){
  }
  const s=dfState[n];
  if(s.mode==='animation'){dfRunAnimation();document.getElementById('dfStatus'+n).textContent='Re-verification animation previewed.';return;}
- if(s.mode==='url'){const v=document.getElementById('dfUrl'+n).value.trim()||s.url;if(!v){if(testOnly)alert('Enter and save a custom URL first.');else alert('This button has no URL configured yet. Open Menu → Document & File to set it.');return;}window.open(v,document.getElementById('dfNewTab'+n).checked?'_blank':'_self','noopener');return;}
+ if(s.mode==='url'){const v=document.getElementById('dfUrl'+n).value.trim()||s.url;if(!v){if(testOnly)toastNotify('Enter and save a custom URL first.');else toastNotify('This button has no URL configured yet. Open Menu → Document & File to set it.');return;}window.open(v,document.getElementById('dfNewTab'+n).checked?'_blank':'_self','noopener');return;}
  await dfOpenSavedFile(n,n===3);
 }
 async function dfClearAttachmentsOnReload(){
