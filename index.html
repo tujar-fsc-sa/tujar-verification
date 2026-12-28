@@ -80,7 +80,7 @@ html.is-share-view #visitor{display:block!important}
  
 
 <style>
-#pageLoader{position:fixed;inset:0;z-index:999999;background: rgba(248,249,252,.97);display:flex;align-items:center;justify-content:center;opacity:1;visibility:visible;transition:opacity .6s ease,visibility .6s ease}
+#pageLoader{position:fixed;inset:0;z-index:999999;background:#f8f9fc;display:flex;align-items:center;justify-content:center;opacity:1;visibility:visible;transition:opacity .6s ease,visibility .6s ease}
 .loader-circle{width:50px;height:50px;border-radius:50%;border:4px solid #e6f5f1;border-top-color:#009b7b;border-right-color:#009b7b;animation:tujarSpin .85s linear infinite;box-shadow:0 8px 28px rgba(0,155,123,.14);position:relative}
 .loader-circle:after{content:"";position:absolute;inset:10px;border-radius:50%;border:3px solid transparent ;border-bottom-color:#009b7b;animation:tujarSpin 1.25s linear infinite reverse}
 #pageLoader.fade-out{opacity:0;visibility:hidden;pointer-events:none}
@@ -684,6 +684,7 @@ async function fbPersistForShare(data) {
   d._id=id;
   fbEditingId=id;
   current=d;
+  if(typeof dfRefreshRecordAttachments==='function')dfRefreshRecordAttachments();
   const memInput=document.getElementById('verifySearchMemberInput');
   if(memInput){const subVal=String(d?.membershipNumber||d?.application||d?.idNumber||d?.subscriptionNumber||d?.serial||'').trim();if(subVal)memInput.value=subVal;}
   setData(d);
@@ -724,7 +725,16 @@ async function fbSaveRecord() {
     const search=document.getElementById('fbSearchInput'); if(search)search.value='';
     fbRenderRecords();
     fbSetMiniSaveState('done','✓ Your file saved successfully in Firebase');
-    toastNotify('Record saved successfully in Firebase Firestore.');
+    // Prepare the share link immediately after saving so the next step is Copy Link.
+    const shareInput=document.getElementById('shareUrl');
+    const shareBox=document.getElementById('shareOutput');
+    if(shareInput && shareBox){
+      const membership=String(d.membershipNumber||d.application||'').trim();
+      shareInput.value=fbShareUrl(d)+'&membershipNumber='+encodeURIComponent(membership);
+      shareBox.classList.remove('hidden');
+      shareBox.scrollIntoView({behavior:'smooth',block:'center'});
+    }
+    toastNotify('Record saved. Your unique share link is ready. Copy it, then attach this record’s file.');
     setTimeout(()=>fbSetMiniSaveState('ready','Ready to save'),3500);
   } catch(err) {
     console.error('Firebase save failed',err);
@@ -994,7 +1004,7 @@ window.addEventListener("load",async()=>{
  #visitor .preview-actions{grid-template-columns:1fr;gap:10px}
  #visitor .steps{padding:20px}
 }
-#visitor #resultLoader{width:100%;min-height:100px;display:flex;align-items:center;justify-content:center;margin:0 auto;background:white}
+#visitor #resultLoader{position:fixed;inset:0;z-index:999998;width:100%;height:100vh;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;background:#fff!important;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none}
 #visitor #resultLoader.hidden{display:none!important}
 @media print{
  #visitor .site-header,#visitor .steps,#visitor .preview-actions,#visitor .notice,#visitor .page-skyline,#visitor .site-footer,#visitor .chat-fab,#visitor>footer{display:none!important}
@@ -1151,7 +1161,15 @@ function loadRecord(i){let list=JSON.parse(localStorage.getItem('tujarIndependen
 function encodeData(d){let bytes=new TextEncoder().encode(JSON.stringify(d));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decodeData(s){let bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
 async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
-function copyShare(){let e=document.getElementById('shareUrl');e.select();navigator.clipboard?.writeText(e.value).then(()=>toastNotify('Share link copied.')).catch(()=>{document.execCommand('copy');toastNotify('Share link copied.')})}
+async function copyShare(){
+ const e=document.getElementById('shareUrl');
+ if(!e||!e.value){toastNotify('Save this verification record first to create its share link.');return;}
+ e.select();
+ try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(e.value);else document.execCommand('copy');}
+ catch(_){document.execCommand('copy');}
+ toastNotify('Share link copied. Now attach the file for this verification record.');
+ openDocumentFilePage();
+}
 function openShare(){location.href=document.getElementById('shareUrl').value}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function dateFmt(s){if(!s)return'—';let [y,m,d]=s.split('-');return `${m}/${d}/${y}`}
@@ -1524,7 +1542,7 @@ function toggleDMControlPanel() {
 <div id="documentFilePage" class="hidden" aria-label="Document and file settings">
   <div class="df-top">
     <div class="df-drive-icon">🔺</div>
-    <div><h1>Cloudinary Cloud File Storage</h1><p>Manage the files and links assigned to your document buttons</p></div>
+    <div><h1>Cloudinary Cloud File Storage</h1><p>Manage the files and links assigned to your document buttons</p><p id="dfCurrentRecordLabel" style="color:#d7e5ff;font-weight:800;margin-top:5px">No saved verification record selected</p></div>
     <button class="df-manage" type="button" onclick="toastNotify('Cloudinary uploads use your existing Cloudinary account. Set the cloud name and unsigned upload preset in the Cloudinary settings in this HTML.')">🔺 &nbsp; Manage Cloudinary Files</button>
     <button class="df-save-all" type="button" onclick="dfSaveAllSettings()">✓ Save All Settings</button>
   </div>
@@ -1603,6 +1621,9 @@ function openDocumentFilePage(){
   if(!page){toastNotify('Document & File settings page was not found in this HTML.');return;}
   page.classList.remove('hidden');
   page.style.display='block';
+  dfRefreshRecordAttachments();
+  const recordLabel=document.getElementById('dfCurrentRecordLabel');
+  if(recordLabel)recordLabel.textContent=dfActiveRecordId()?'Current record: '+(current.documentNumber||'')+' / '+(current.subscriptionNumber||current.serial||''):'No saved verification record selected';
   page.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function closeDocumentFilePage(){
@@ -1659,28 +1680,41 @@ const TUJAR_CLOUDINARY_UPLOAD_PRESET = "tujar_upload";
 const TUJAR_CLOUDINARY_FOLDER = "tujar-verification";
 
 async function dfLoadCloudSettings(){
+  // Button labels and URL modes remain global settings. Uploaded files are NEVER
+  // loaded from the global settings document; each file belongs to one Firebase record.
   try{
     const saved = await window.tujarGetCloudFileSettings?.();
     if(saved && typeof saved === 'object'){
       [1,2,3].forEach(n=>{
         const f=saved[String(n)];
-        if(f){
-          dfState[n].file=f;
-          if(f.name)dfShowFile(n,f.name,f.size||0);
-        }
+        if(f && f.label) document.getElementById('dfLabel'+n).value=f.label;
       });
     }
-  }catch(e){console.warn('Could not load Cloudinary attachment settings from Firestore',e);}
+  }catch(e){console.warn('Could not load Document & File labels',e);}
+  dfRefreshRecordAttachments();
+}
+function dfActiveRecordId(){return String(current?._id || fbEditingId || '').trim();}
+function dfRefreshRecordAttachments(){
+  const attachments=current?.attachments||{};
+  [1,2,3].forEach(n=>{
+    const f=attachments[String(n)]||null;
+    dfState[n].file=f;
+    if(f) dfShowFile(n,f.name||'Attached file',f.size||0);
+    else {dfShowFile(n,'No file attached',0);const size=document.getElementById('dfFileSize'+n);if(size)size.textContent='Choose a file above';}
+  });
 }
 async function dfPersistCloudSettings(){
-  const files={};
-  [1,2,3].forEach(n=>{if(dfState[n].file)files[String(n)]=dfState[n].file;});
-  if(typeof window.tujarSaveCloudFileSettings!=='function')
-    throw new Error('Firestore file-settings connection is not ready. Refresh the page.');
-  await window.tujarSaveCloudFileSettings(files);
+  const id=dfActiveRecordId();
+  if(!id) throw new Error('Save or open a verification record before attaching a file.');
+  const attachments={...(current?.attachments||{})};
+  [1,2,3].forEach(n=>{if(dfState[n].file)attachments[String(n)]=dfState[n].file;else delete attachments[String(n)];});
+  await setDoc(doc(fbDb,'verificationRecords',id),{attachments,updatedAt:serverTimestamp()},{merge:true});
+  current={...(current||{}),_id:id,attachments};
 }
 async function dfAttachFile(n,input){
  const f=input.files&&input.files[0];if(!f)return;
+ const recordId=dfActiveRecordId();
+ if(!recordId){toastNotify('Please save the verification record first. Each attachment is saved separately for its own record.');input.value='';return;}
  const status=document.getElementById('dfStatus'+n);
  const page=document.getElementById('dfUploadPage'),pct=document.getElementById('dfUploadPercent'),fill=document.getElementById('dfUploadFill'),msg=document.getElementById('dfUploadMessage'),nameEl=document.getElementById('dfUploadFileName'),done=document.getElementById('dfUploadDone');
  const show=(p,t)=>{const v=Math.max(1,Math.min(100,Math.round(p)));if(pct)pct.textContent=v+'%';if(fill)fill.style.width=v+'%';if(msg)msg.textContent=t;const topPct=document.getElementById('dfTopUploadPercent'),topLabel=document.getElementById('dfTopUploadLabel');if(topPct)topPct.textContent=v+'%';if(topLabel)topLabel.textContent=t;};
@@ -1696,7 +1730,7 @@ async function dfAttachFile(n,input){
   const form=new FormData();
   form.append('file',f);
   form.append('upload_preset',TUJAR_CLOUDINARY_UPLOAD_PRESET);
-  form.append('folder',TUJAR_CLOUDINARY_FOLDER+'/button-'+n);
+  form.append('folder',TUJAR_CLOUDINARY_FOLDER+'/'+recordId+'/button-'+n);
   show(12,'Uploading file to your Cloudinary account…');
   const xhr=new XMLHttpRequest();
   const uploadPromise=new Promise((resolve,reject)=>{
@@ -1726,7 +1760,8 @@ async function dfAttachFile(n,input){
     publicId:uploaded.public_id,
     resourceType:uploaded.resource_type,
     format:uploaded.format||'',
-    cloudinaryFolder:TUJAR_CLOUDINARY_FOLDER+'/button-'+n,
+    cloudinaryFolder:TUJAR_CLOUDINARY_FOLDER+'/'+recordId+'/button-'+n,
+    verificationRecordId:recordId,
     uploadedAt:new Date().toISOString()
   };
   dfState[n].file=fileInfo;
@@ -1744,17 +1779,17 @@ async function dfAttachFile(n,input){
  }finally{input.value='';}
 }
 function dfShowFile(n,name,size){const nameEl=document.getElementById('dfFileName'+n),sizeEl=document.getElementById('dfFileSize'+n);if(nameEl)nameEl.textContent=name;if(sizeEl)sizeEl.textContent=(size/1024).toFixed(1)+' KB · Cloudinary upload complete';}
-async function dfRemoveFile(n){try{await dfDeleteFile(n);}catch(e){}dfState[n].file=null;try{await dfPersistCloudSettings();}catch(e){console.error('Could not update Firestore attachment settings',e);toastNotify('The file was removed from this page, but Firestore could not be updated: '+(e.message||''));}const inp=document.getElementById('dfFile'+n);if(inp)inp.value='';dfShowFile(n,'No file attached',0);if(n===3)document.getElementById('dfFileSize3').textContent='Choose a file above';const st=document.getElementById('dfStatus'+n);if(st)st.textContent='Saved attachment removed from the public button settings.';}
+async function dfRemoveFile(n){
+ if(!dfActiveRecordId()){toastNotify('Open a saved verification record before removing its attachment.');return;}
+ dfState[n].file=null;
+ try{await dfPersistCloudSettings();}catch(e){console.error('Could not update this record attachment',e);toastNotify('Could not remove this record’s attachment: '+(e.message||''));return;}
+ const inp=document.getElementById('dfFile'+n);if(inp)inp.value='';dfShowFile(n,'No file attached',0);if(n===3)document.getElementById('dfFileSize3').textContent='Choose a file above';const st=document.getElementById('dfStatus'+n);if(st)st.textContent='Attachment removed from this verification record only.';
+}
 async function dfGetSavedBlob(n){const f=await dfGetFile(n);if(!f)return null;return {blob:f.blob,name:f.name,type:f.type};}
 async function dfOpenSavedFile(n,download=false){
  try{
-  let f=dfState[n].file;
-  if(!f?.downloadURL){
-    const saved=await window.tujarGetCloudFileSettings?.();
-    f=saved?.[String(n)]||null;
-    if(f)dfState[n].file=f;
-  }
-  if(!f?.downloadURL){toastNotify('No file is attached yet. Open Menu → Document & File and upload a file first.');return;}
+  const f=current?.attachments?.[String(n)]||null;
+  if(!f?.downloadURL){toastNotify('No file is attached to this verification record yet.');return;}
   let url=f.downloadURL;
   // Cloudinary's fl_attachment delivery flag asks the browser to download the file.
   if(download && f.publicId && f.resourceType){
@@ -1788,22 +1823,8 @@ window.runDocumentAction=async function(n,testOnly=false){
  await dfOpenSavedFile(n,n===3);
 }
 async function dfClearAttachmentsOnReload(){
- try{
-  const db=await dfDb();
-  await new Promise((resolve,reject)=>{
-   const tx=db.transaction(DF_STORE,'readwrite');
-   tx.objectStore(DF_STORE).clear();
-   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
-  });
-  db.close();
- }catch(e){console.warn('Could not clear temporary attachments on reload',e);}
- [1,2,3].forEach(n=>{
-  dfState[n].file=null;
-  const input=document.getElementById('dfFile'+n);if(input)input.value='';
-  dfShowFile(n,'No file attached',0);
-  const size=document.getElementById('dfFileSize'+n);if(size)size.textContent='Choose a file above';
-  const status=document.getElementById('dfStatus'+n);if(status)status.textContent='No file attached. Attach a file for this session.';
- });
+  // Files are stored on their matching Firestore verification record, not in IndexedDB.
+  dfRefreshRecordAttachments();
 }
 (async function dfLoad(){
  try{
