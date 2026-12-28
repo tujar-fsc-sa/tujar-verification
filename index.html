@@ -615,16 +615,11 @@ async function fbFindByIdNumber(value) {
   await fbLoadRecords();
   const found=fbRecords.find(r=>String(r.idNumber||'').trim()===key);
   if(!found) return null;
-  const useExisting=confirm('This ID Number already exists in Firebase.\n\nPress OK to load the complete existing record so you can review or edit it.\nPress Cancel to keep the new information you entered.');
-  if(useExisting){
-    fbEditingId=found._id;
-    setData(found);
-    fbSetConnection('Existing ID record loaded',true);
-    toastNotify('Existing record loaded. You can edit its details and save to update the same Firebase record.');
-  } else {
-    fbEditingId=null;
-    fbSetConnection('Duplicate ID found — new entry kept',true);
-  }
+  // No blocking browser confirmation: load the existing record directly for review/editing.
+  fbEditingId=found._id;
+  setData(found);
+  fbSetConnection('Existing ID record loaded',true);
+  toastNotify('Existing record loaded. You can edit it and save.');
   return found;
 }
 async function fbFindByUnified(value) {
@@ -661,8 +656,8 @@ async function fbPersistForShare(data) {
   const idKey=String(d.idNumber||'').trim();
   const sameId=idKey ? fbRecords.find(r=>String(r.idNumber||'').trim()===idKey) : null;
   if(sameId && sameId._id!==fbEditingId && (!sameUnified || sameUnified._id!==sameId._id)){
-    const replace=confirm('This ID Number already exists in Firebase.\n\nPress OK to replace/update that existing record with the information currently entered.\nPress Cancel to stop saving and keep the existing Firebase record unchanged.');
-    if(!replace) throw new Error('Save cancelled. The existing Firebase record was kept unchanged.');
+    // Avoid a blocking confirmation and protect the existing Firebase record from accidental overwrite.
+    throw new Error('This ID Number already exists in another Firebase record. Load that record first to edit it safely.');
   }
   // Keep the user-entered Subscription Number (e.g. 20500) instead of overwriting it on save.
   const membershipValue=String(d.membershipNumber||d.application||'').trim();
