@@ -2,12 +2,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <title>Tujar Document Details – Record Manager</title>
 
 <style id="tujar-toast-styles">
 #tujarToastHost{position:fixed;right:18px;bottom:18px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 36px));pointer-events:none}
-.tujar-toast{padding:11px 15px;border-radius:12px;background:#1f2937;color:#fff;box-shadow:0 8px 28px #0003;font:600 13px/1.5 Cairo,sans-serif;opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none;overflow-wrap:anywhere}
+.tujar-toast{padding:11px 15px;border-radius:12px;background:#1f2937;color:#fff;box-shadow:0 8px 28px #0003;font:600 13px/1.5 "IBM Plex Sans Arabic",sans-serif;opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none;overflow-wrap:anywhere}
 .tujar-toast.show{opacity:1;transform:translateY(0)}
 .tujar-toast.success{background:#087b58}.tujar-toast.error{background:#b42318}.tujar-toast.info{background:#344054}
 @media(max-width:600px){#tujarToastHost{right:12px;bottom:12px;left:12px;max-width:none}.tujar-toast{text-align:center}}
@@ -32,8 +32,8 @@ function toastNotify(message){window.toastNotify(message);}
 
 <style>
 :root{--blue:#3158f5;--purple:#5538ed;--ink:#1d2939;--muted:#667085;--line:#e4e7ec;--bg:#f3f6fa;--green:#07966f;--gold:#f4b400}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"Cairo",sans-serif;color:var(--ink)}
-button,input,select,textarea{font:inherit;font-family:"Cairo",sans-serif}*{font-family:"Cairo",sans-serif}button{cursor:pointer;border:0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:"IBM Plex Sans Arabic",sans-serif;color:var(--ink)}
+button,input,select,textarea{font:inherit;font-family:"IBM Plex Sans Arabic",sans-serif}*{font-family:"IBM Plex Sans Arabic",sans-serif}button{cursor:pointer;border:0}
 .topbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:12px 18px;flex-wrap:wrap;box-shadow:0 2px 8px #1018280a}
 .brand{font-weight:800;color:#147b68;margin-right:auto}.pill,.btn{border-radius:13px;padding:11px 15px;font-weight:700;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .btn-primary{background:linear-gradient(110deg,var(--blue),var(--purple));color:#fff}.btn-green{background:var(--green);color:#fff}.btn-light{background:#f2f4f7;color:#344054}.btn-gold{background:#fff7df;color:#7a4b00;border:1px solid #f5d36b}
@@ -465,6 +465,8 @@ function selectPanel(name, button) {
 .fb-card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .fb-card-actions button{border-radius:8px;padding:6px 8px;font-size:10px;font-weight:800;border:1px solid #d8e0e8;background:#f3f6fa;color:#26364b}
 .fb-card-actions .edit{background:#173b83;color:#fff;border-color:#173b83}
+.fb-card-actions .delete{background:#fff1f2;color:#b42318;border-color:#fecdd3}
+.fb-card-actions .delete:hover{background:#ffe4e6;border-color:#fda4af}
 .fb-empty{grid-column:1/-1;text-align:center;color:#7b8798;padding:70px 15px;background:white;border:1px dashed #cbd5e1;border-radius:18px}
 .fb-footer{min-height:42px;display:flex;justify-content:space-between;align-items:center;padding:7px 16px;background:#fbfcfe;border-top:1px solid #e2e7ee;color:#718096;font-size:13px}
 .fb-footer b{color:#2453c7}.fb-footer span:last-child{display:flex;align-items:center;gap:14px}.fb-footer button{border:0;border-radius:22px;background:#e7ecf3;padding:10px 20px;color:#344054;font-weight:800}
@@ -474,7 +476,7 @@ function selectPanel(name, button) {
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore, collection, getDocs, getDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, doc, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAZNWbSZ7eNWB0yJ4nOurnu5BAdwIhD0qk",
@@ -516,8 +518,9 @@ function fbShareUrl(data) {
   if (!documentNumber || !subscriptionNumber) {
     throw new Error("This record is missing its Document Number or Subscription Number.");
   }
-  return "https://tujar-fsc-sa.github.io/tujar-verification/?documentNumber="
-    + encodeURIComponent(documentNumber)
+  if (!data?._id) throw new Error("This record has no Firebase ID. Save it again before sharing.");
+  return "https://tujar-fsc-sa.github.io/tujar-verification/?recordId=" + encodeURIComponent(data._id)
+    + "&documentNumber=" + encodeURIComponent(documentNumber)
     + "&subscriptionNumber=" + encodeURIComponent(subscriptionNumber);
 }
 function fbSetConnection(text, good=true) {
@@ -571,6 +574,7 @@ function fbRenderRecords() {
       <div class="fb-card-actions">
         <button class="edit" type="button" onclick="fbEdit('${encodeURIComponent(d._id)}')">✎ Edit record</button>
         ${share ? `<button type="button" onclick="fbOpenShare('${encodeURIComponent(share)}')">↗ Open share page</button>` : ``}
+        <button class="delete" type="button" onclick="fbDeleteRecord('${encodeURIComponent(d._id)}')">🗑 Delete record</button>
       </div>
     </article>`;
   }).join("");
@@ -772,6 +776,23 @@ function fbCopy(encoded) {
   navigator.clipboard?.writeText(value).then(()=>toastNotify("Share link copied.")).catch(()=>{const t=document.createElement("textarea");t.value=value;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toastNotify("Share link copied.");});
 }
 function fbOpenShare(encoded){window.open(decodeURIComponent(encoded),"_blank","noopener");}
+async function fbDeleteRecord(idEncoded) {
+  const id=decodeURIComponent(idEncoded);
+  const record=fbRecords.find(item=>item._id===id);
+  if(!record) { toastNotify("This record is no longer in the current list. Refresh and try again."); return; }
+  const label=String(record.applicant||record.facility||record.subscriptionNumber||record.serial||id);
+  if(!confirm(`Delete this record permanently from Firebase?\n\n${label}\n\nThis cannot be undone.`)) return;
+  try {
+    await deleteDoc(doc(fbDb,"verificationRecords",id));
+    fbRecords=fbRecords.filter(item=>item._id!==id);
+    if(fbEditingId===id) fbEditingId=null;
+    fbRenderRecords();
+    toastNotify("Record deleted from Firebase.");
+  } catch(err) {
+    console.error("Firebase record deletion failed",err);
+    toastNotify("Could not delete this record: "+(err?.message||"Check Firestore permissions and try again."));
+  }
+}
 async function fbAddSample() {
   const stamp = Date.now();
   // A fresh sample starts blank. Chamber Name, Request Type, Request Status, Status Color, Subscription Number (20500), and current Creation Date/Time are filled.
@@ -832,6 +853,7 @@ window.fbRenderRecords=fbRenderRecords;
 window.fbCloseRecords=fbCloseRecords;
 window.fbAddSample=fbAddSample;
 window.fbEdit=fbEdit;
+window.fbDeleteRecord=fbDeleteRecord;
 window.fbFindByUnified=fbFindByUnified;
 window.fbFindByIdNumber=fbFindByIdNumber;
 window.fbPersistForShare=fbPersistForShare;
@@ -841,7 +863,7 @@ window.fbGetSharedRecord=async function(id){
   if(!snap.exists()) throw new Error("This shared record was not found in Firebase.");
   return {...snap.data(),_id:snap.id};
 };
-// Public verification links use documentNumber + subscriptionNumber.
+// Legacy number-based lookup retained only for internal/manual searches, never for public share links.
 window.fbFindSharedByNumbers=async function(documentNumber,subscriptionNumber){
   const norm=v=>String(v??"").trim();
   const dn=norm(documentNumber), sn=norm(subscriptionNumber);
@@ -979,7 +1001,7 @@ window.addEventListener("load",async()=>{
 #visitor .footer-sub{font-size:12px;color:#6b7280}
 #visitor .chat-fab{position:fixed;right:18px;bottom:18px;width:54px;height:54px;border-radius:50%;background:#0e8755;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(14,135,85,.32);font-size:24px;z-index:40;text-decoration:none}
 #visitor .chat-fab:hover{background:#0b6e45}
-#visitor *{font-family:"Cairo",sans-serif}
+#visitor *{font-family:"IBM Plex Sans Arabic",sans-serif}
 @media(max-width:900px){
  #visitor .site-header{padding:12px 16px;flex-wrap:wrap;gap:10px}
  #visitor .site-menu-dropdown{right:0}
@@ -1010,6 +1032,9 @@ window.addEventListener("load",async()=>{
 #resultLoader .loader-circle:after{content:"";position:absolute;inset:10px;border-radius:50%;border:3px solid transparent;border-bottom-color:#009b7b;animation:tujarSpin 1.25s linear infinite reverse}
 #resultLoader.hidden{display:none!important}
 #visitor #resultLoader.hidden{display:none!important}
+/* A deleted or missing shared record must show a clear Arabic empty-state message, not a tiny loader. */
+#resultLoader.no-data-state{position:fixed!important;top:50%!important;left:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:auto!important;height:auto!important;min-width:230px!important;min-height:0!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:22px 30px!important;background:#fff!important;border:1px solid #e5e7eb!important;border-radius:16px!important;box-shadow:0 12px 40px rgba(16,24,40,.16)!important;color:#344054!important;font-family:inherit!important;font-size:22px!important;font-weight:800!important;line-height:1.6!important;text-align:center!important;pointer-events:auto!important;z-index:99999!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#resultLoader.no-data-state .loader-circle{display:none!important}
 @media print{
  #visitor .site-header,#visitor .steps,#visitor .preview-actions,#visitor .notice,#visitor .page-skyline,#visitor .site-footer,#visitor .chat-fab,#visitor>footer{display:none!important}
  #visitor .preview-layout{display:block;margin:0;padding:0}
@@ -1164,7 +1189,7 @@ function showSaved(){let p=document.getElementById('savedPanel');p.classList.tog
 function loadRecord(i){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');if(list[i]){setData(list[i]);window.scrollTo({top:0,behavior:'smooth'})}}
 function encodeData(d){let bytes=new TextEncoder().encode(JSON.stringify(d));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decodeData(s){let bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
-async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
+async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?recordId='+encodeURIComponent(d._id)+'&documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
 async function copyShare(){
  const e=document.getElementById('shareUrl');
  if(!e||!e.value){toastNotify('Save this verification record first to create its share link.');return;}
@@ -1422,6 +1447,7 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
   const params=new URLSearchParams(location.search);
   const queryDocumentNumber=params.get('documentNumber');
   const querySerialNumber=params.get('subscriptionNumber') || params.get('serialNumber');
+  const queryRecordId=params.get('recordId') || '';
   const queryMembershipNumber=''; // Ignore the separate editor membership field; verification uses Subscription Number.
   const membershipInput=document.getElementById('verifySearchMemberInput');
   if(membershipInput) membershipInput.value=queryMembershipNumber || querySerialNumber || '';
@@ -1442,8 +1468,11 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
 
     const loadByPublicNumbers=async()=>{
       try{
-        if(typeof window.fbFindSharedByNumbers!=="function") throw new Error("Firebase is not ready. Please refresh this page.");
-        const record=await window.fbFindSharedByNumbers(queryDocumentNumber,querySerialNumber);
+        if(!queryRecordId) throw new Error("لا توجد بيانات");
+        if(typeof window.fbGetSharedRecord!=="function") throw new Error("Firebase is not ready. Please refresh this page.");
+        const record=await window.fbGetSharedRecord(queryRecordId);
+        const norm=v=>String(v??'').trim();
+        if(norm(record.documentNumber)!==norm(queryDocumentNumber) || ![record.subscriptionNumber,record.serial,record.serialNumber,record.application].some(v=>norm(v)===norm(querySerialNumber))) throw new Error("لا توجد بيانات");
         // The share URL carries the first-page subscription(رقم العضوية) value explicitly.
         // Prefer it for the Arabic membership display, while retaining the Firebase record.
         const membershipValue=String(queryMembershipNumber || record.membershipNumber || record.application || '').trim();
@@ -1459,7 +1488,19 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
         if(editor)editor.classList.add("hidden");
         if(visitor)visitor.classList.remove("hidden");
         if(layout)layout.classList.add("hidden");
-        if(resultLoader){resultLoader.classList.remove("hidden");resultLoader.textContent="تعذر تحميل بيانات الوثيقة. "+(err?.message||"Please check Firebase connection and Firestore read rules.");}
+        if(resultLoader){
+          const missing=(err?.message==="لا توجد بيانات" || /not found in Firebase/i.test(err?.message||""));
+          resultLoader.classList.remove("hidden");
+          if(missing){
+            resultLoader.classList.add("no-data-state");
+            resultLoader.innerHTML='<span dir="rtl">لا توجد بيانات</span>';
+            resultLoader.setAttribute("role","status");
+            resultLoader.setAttribute("aria-live","polite");
+          }else{
+            resultLoader.classList.remove("no-data-state");
+            resultLoader.textContent="تعذر تحميل بيانات الوثيقة. "+(err?.message||"Please check Firebase connection and Firestore read rules.");
+          }
+        }
         if(pageLoader)pageLoader.classList.add("hidden");
       }
     };
@@ -1484,7 +1525,22 @@ function visitorLang(l){visitorCurrentLang=l;document.querySelectorAll('#visitor
         runLoader(()=>renderPreview(record));
       }catch(err){
         console.error("Firebase share record load failed",err);
-        toastNotify("Could not load this verification record from Firebase. "+(err?.message||"Please check your connection and Firestore rules."));
+        const resultLoader=document.getElementById("resultLoader");
+        const layout=document.getElementById("previewLayout");
+        if(layout) layout.classList.add("hidden");
+        if(resultLoader){
+          resultLoader.classList.remove("hidden");
+          if(/not found in Firebase/i.test(err?.message||"")){
+            resultLoader.classList.add("no-data-state");
+            resultLoader.innerHTML='<span dir="rtl">لا توجد بيانات</span>';
+            resultLoader.setAttribute("role","status");
+            resultLoader.setAttribute("aria-live","polite");
+          }else{
+            resultLoader.classList.remove("no-data-state");
+            resultLoader.textContent="تعذر تحميل بيانات الوثيقة. "+(err?.message||"تحقق من الاتصال وقواعد Firestore.");
+          }
+        }
+        if(pageLoader) pageLoader.classList.add("hidden");
       }
     };
     if(typeof window.fbGetSharedRecord==="function") loadFromFirebase();
