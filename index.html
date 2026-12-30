@@ -722,7 +722,8 @@ async function fbSaveRecord() {
   buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent='Saving to Firebase…';});
   fbSetMiniSaveState('saving','Saving record to Firebase…');
   try {
-    // Keep the saved record returned by Firestore; it contains the real Firebase document ID.
+    // Keep the returned record: fbPersistForShare adds the Firestore document ID (_id).
+    // The original form data object does not contain that ID for a newly created record.
     const savedRecord = await fbPersistForShare(d);
     // Only show success after Firestore has accepted the write and the record list refreshed.
     const modal=document.getElementById('firebaseRecordsModal');
