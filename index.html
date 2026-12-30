@@ -680,14 +680,16 @@ async function fbPersistForShare(data) {
   d.request=String(d.request||'').trim();
   d.requestType=String(d.requestType||d.service||'').trim();
   d.service=d.requestType;
-  await setDoc(doc(fbDb,'verificationRecords',id),{
+  const recordRef = doc(fbDb, 'verificationRecords', id);
+  await setDoc(recordRef, {
     ...d,
+    _id: id,
     createdAt: fbRecords.find(r=>r._id===id)?.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp()
-  },{merge:true});
-  d._id=id;
-  fbEditingId=id;
-  current=d;
+  }, {merge:true});
+  d._id = recordRef.id;
+  fbEditingId = recordRef.id;
+  current = {...d, _id: recordRef.id};
   if(typeof dfRefreshRecordAttachments==='function')dfRefreshRecordAttachments();
   const memInput=document.getElementById('verifySearchMemberInput');
   if(memInput){const subVal=String(d?.subscriptionNumber||d?.serial||'').trim();if(subVal)memInput.value=subVal;}
@@ -722,7 +724,11 @@ async function fbSaveRecord() {
   buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent='Saving to Firebase…';});
   fbSetMiniSaveState('saving','Saving record to Firebase…');
   try {
-    await fbPersistForShare(d);
+    const persistedRecord = await fbPersistForShare(d);
+    const savedId = String(persistedRecord?._id || fbEditingId || '').trim();
+    if (!savedId) throw new Error('Firestore write completed but the saved document ID was not returned. Please refresh and try again.');
+    const savedRecord = {...d, ...persistedRecord, _id: savedId};
+    current = savedRecord;
     // Only show success after Firestore has accepted the write and the record list refreshed.
     const modal=document.getElementById('firebaseRecordsModal');
     if(modal){modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');}
@@ -733,8 +739,8 @@ async function fbSaveRecord() {
     const shareInput=document.getElementById('shareUrl');
     const shareBox=document.getElementById('shareOutput');
     if(shareInput && shareBox){
-      const membership=String(d.membershipNumber||d.application||'').trim();
-      shareInput.value=fbShareUrl(d)+'&membershipNumber='+encodeURIComponent(membership);
+      const membership=String(savedRecord.membershipNumber||savedRecord.application||'').trim();
+      shareInput.value=fbShareUrl(savedRecord)+'&membershipNumber='+encodeURIComponent(membership);
       shareBox.classList.remove('hidden');
       shareBox.scrollIntoView({behavior:'smooth',block:'center'});
     }
@@ -1189,7 +1195,7 @@ function showSaved(){let p=document.getElementById('savedPanel');p.classList.tog
 function loadRecord(i){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');if(list[i]){setData(list[i]);window.scrollTo({top:0,behavior:'smooth'})}}
 function encodeData(d){let bytes=new TextEncoder().encode(JSON.stringify(d));let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function decodeData(s){let bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
-async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){d=await window.fbPersistForShare(d)}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?recordId='+encodeURIComponent(d._id)+'&documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
+async function makeShare(i){try{let d=getData();if(typeof i==='number'){let list=JSON.parse(localStorage.getItem('tujarIndependentRecords')||'[]');d=list[i]||d}if(!d.documentNumber||!(d.subscriptionNumber||d.serial)){toastNotify('Enter both the Document Number and Subscription Number first.');return}if(window.fbPersistForShare){const persisted=await window.fbPersistForShare(d);d={...d,...persisted,_id:persisted?._id||''}}if(!d._id)throw new Error('Firebase did not return a record ID. Please save again.');const subscriptionNumber=String(d.subscriptionNumber||d.serial||'').trim();const membershipNumber=String(d.membershipNumber||d.application||'').trim();const url='https://tujar-fsc-sa.github.io/tujar-verification/?recordId='+encodeURIComponent(d._id)+'&documentNumber='+encodeURIComponent(d.documentNumber)+'&subscriptionNumber='+encodeURIComponent(subscriptionNumber)+'&membershipNumber='+encodeURIComponent(membershipNumber);document.getElementById('shareUrl').value=url;document.getElementById('shareOutput').classList.remove('hidden');document.getElementById('shareOutput').scrollIntoView({behavior:'smooth'});toastNotify('Record saved in Firebase and verification share link created.')}catch(e){console.error(e);toastNotify('Could not save and create share link: '+e.message)}}
 async function copyShare(){
  const e=document.getElementById('shareUrl');
  if(!e||!e.value){toastNotify('Save this verification record first to create its share link.');return;}
