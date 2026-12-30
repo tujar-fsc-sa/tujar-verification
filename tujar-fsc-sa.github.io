@@ -520,7 +520,7 @@ function fbShareUrl(data) {
     throw new Error("This record is missing its Document Number or Subscription Number.");
   }
   if (!data?._id) throw new Error("This record has no Firebase ID. Save it again before sharing.");
-  return "https://tujar-fsc-sa.github.io/tujar-verification/?recordId=" + encodeURIComponent(data._id)
+  return "https://tujar-fsc-sa.github.io/?recordId=" + encodeURIComponent(data._id)
     + "&documentNumber=" + encodeURIComponent(documentNumber)
     + "&subscriptionNumber=" + encodeURIComponent(subscriptionNumber);
 }
