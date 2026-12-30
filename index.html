@@ -518,8 +518,9 @@ function fbShareUrl(data) {
   if (!documentNumber || !subscriptionNumber) {
     throw new Error("This record is missing its Document Number or Subscription Number.");
   }
-  if (!data?._id) throw new Error("This record has no Firebase ID. Save it again before sharing.");
-  return "https://tujar-fsc-sa.github.io/tujar-verification/?recordId=" + encodeURIComponent(data._id)
+  const firebaseId = String(data?._id || data?.id || fbEditingId || "").trim();
+  if (!firebaseId) throw new Error("Firestore did not return a record ID. The record was not shared.");
+  return "https://tujar-fsc-sa.github.io/tujar-verification/?recordId=" + encodeURIComponent(firebaseId)
     + "&documentNumber=" + encodeURIComponent(documentNumber)
     + "&subscriptionNumber=" + encodeURIComponent(subscriptionNumber);
 }
@@ -680,12 +681,18 @@ async function fbPersistForShare(data) {
   d.request=String(d.request||'').trim();
   d.requestType=String(d.requestType||d.service||'').trim();
   d.service=d.requestType;
-  await setDoc(doc(fbDb,'verificationRecords',id),{
+  const recordRef = doc(fbDb,'verificationRecords',id);
+  await setDoc(recordRef,{
     ...d,
     createdAt: fbRecords.find(r=>r._id===id)?.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp()
   },{merge:true});
-  d._id=id;
+  // Confirm the document exists and take its ID from Firestore itself.
+  const savedSnapshot = await getDoc(recordRef);
+  if (!savedSnapshot.exists()) {
+    throw new Error('Firestore write completed but the record could not be read back. Check Firestore permissions.');
+  }
+  d._id=savedSnapshot.id;
   fbEditingId=id;
   current=d;
   if(typeof dfRefreshRecordAttachments==='function')dfRefreshRecordAttachments();
@@ -722,7 +729,7 @@ async function fbSaveRecord() {
   buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent='Saving to Firebase…';});
   fbSetMiniSaveState('saving','Saving record to Firebase…');
   try {
-    const savedRecord = await fbPersistForShare(d);
+    const savedRecord = await fbPersistForShare(d);\n    if(!savedRecord || !savedRecord._id) throw new Error('Record saved but Firestore document ID was not returned.');
     // Use the saved record returned by Firestore persistence; it contains the generated _id.
     // Only show success after Firestore has accepted the write and the record list refreshed.
     const modal=document.getElementById('firebaseRecordsModal');
