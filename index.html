@@ -722,7 +722,8 @@ async function fbSaveRecord() {
   buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent='Saving to Firebase…';});
   fbSetMiniSaveState('saving','Saving record to Firebase…');
   try {
-    await fbPersistForShare(d);
+    // Keep the saved object returned by Firestore; it contains the generated Firebase document ID.
+    const savedRecord = await fbPersistForShare(d);
     // Only show success after Firestore has accepted the write and the record list refreshed.
     const modal=document.getElementById('firebaseRecordsModal');
     if(modal){modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');}
@@ -733,8 +734,8 @@ async function fbSaveRecord() {
     const shareInput=document.getElementById('shareUrl');
     const shareBox=document.getElementById('shareOutput');
     if(shareInput && shareBox){
-      const membership=String(d.membershipNumber||d.application||'').trim();
-      shareInput.value=fbShareUrl(d)+'&membershipNumber='+encodeURIComponent(membership);
+      const membership=String(savedRecord.membershipNumber||savedRecord.application||'').trim();
+      shareInput.value=fbShareUrl(savedRecord)+'&membershipNumber='+encodeURIComponent(membership);
       shareBox.classList.remove('hidden');
       shareBox.scrollIntoView({behavior:'smooth',block:'center'});
     }
